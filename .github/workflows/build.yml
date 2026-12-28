@@ -1,9 +1,14 @@
-# Builds and tests on an Intel Mac. Mac minutes are expensive, so this runs only when
+# Builds and tests on a Mac. Mac minutes are expensive, so this runs only when
 # something that affects the app is pushed to a version branch, or when started by hand.
 name: Build
 
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: Intel is the target. The Apple silicon runner starts sooner and suits quick checks.
+        type: choice
+        options: [macos-26-intel, macos-26]
   push:
     branches: ["v*"]
     paths: ["Sources/**", "Tests/**", "Resources/**", "Scripts/**", "Package.swift", "VERSION", ".github/workflows/build.yml"]
@@ -12,12 +17,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: build-${{ github.ref }}
+  group: build-${{ github.ref }}-${{ inputs.runner || 'macos-26-intel' }}
   cancel-in-progress: true
 
 jobs:
   mac:
-    runs-on: macos-26-intel
+    runs-on: ${{ inputs.runner || 'macos-26-intel' }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -25,7 +30,7 @@ jobs:
           persist-credentials: false
       - run: sw_vers && swift --version
       - name: Build the app
-        run: Scripts/build-app.sh
+        run: ARCH="$(uname -m)" Scripts/build-app.sh
       - name: Test
         run: swift test
       - name: Smoke test
@@ -33,7 +38,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: FileMate
+          name: FileMate-${{ runner.arch }}
           path: |
             build/*.dmg
             build/screenshots
