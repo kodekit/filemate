@@ -52,7 +52,7 @@ private struct RuleRow: View {
             RuleSymbol(rule: rule, size: 36)
             VStack(alignment: .leading, spacing: 2) {
                 Text(rule.name).fontWeight(.medium).lineLimit(1)
-                Text(rule.summary).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                Text(rule.summary).font(.callout).foregroundStyle(.secondary).lineLimit(2)
             }
             Spacer(minLength: 4)
             Toggle("Enabled", isOn: Binding(get: { rule.isEnabled }, set: { model.setEnabled($0, rule) }))

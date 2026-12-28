@@ -28,7 +28,7 @@ struct PreviewSheet: View {
                     Button(summary == nil && request.isRun ? "Cancel" : "Done", role: .cancel) { dismiss() }
                         .keyboardShortcut(.cancelAction)
                     if request.isRun, summary == nil {
-                        Button("Run on \(report?.matchCount ?? 0) Files") { start() }
+                        Button(report?.matchCount == 1 ? "Run on 1 File" : "Run on \(report?.matchCount ?? 0) Files") { start() }
                             .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction).disabled((report?.matchCount ?? 0) == 0)
                     }
                 }
@@ -49,12 +49,13 @@ struct PreviewSheet: View {
         }
         if progress != nil { return "Working…" }
         guard let report else { return "Checking files…" }
-        return "\(report.matchCount) of \(report.checkedCount) items match. Nothing has been changed."
+        return "Matching: \(report.matchCount) of \(report.checkedCount). Nothing has been changed."
     }
 
     @ViewBuilder private var content: some View {
         if summary != nil {
             ContentUnavailableView("Finished", systemImage: "checkmark.circle", description: Text("Activity lists every step, and most of them can be undone there."))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if let progress {
             ProgressView(value: progress).frame(maxHeight: .infinity)
         } else if let report {

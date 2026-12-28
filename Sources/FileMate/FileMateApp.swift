@@ -105,7 +105,8 @@ private struct AppCommands: Commands {
             Button("Add Folder…") { model.chooseFolder() }
                 .keyboardShortcut("o")
         }
-        CommandGroup(replacing: .saveItem) {
+        // "before", because the group itself holds the system's Close command.
+        CommandGroup(before: .saveItem) {
             Button("Save Rule") { model.requestSave() }
                 .keyboardShortcut("s")
                 .disabled(!model.isDirty)
