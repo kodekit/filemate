@@ -63,5 +63,7 @@ launch conditions -editorTab conditions; shot conditions; quit
 launch actions -editorTab actions; shot actions; quit
 launch activity -section activity; shot activity; quit
 launch settings -section settings; shot settings; quit
-launch dark -editorTab actions -AppleInterfaceStyle Dark; shot dark; quit
+launch new-rule -editorTab actions; menu File "New Rule"; sleep 1; shot new-rule; quit
+appearance() { osascript -e "tell application \"System Events\" to tell appearance preferences to set dark mode to $1"; }
+appearance true; launch dark -editorTab actions; shot dark; quit; appearance false
 echo "Smoke test passed."

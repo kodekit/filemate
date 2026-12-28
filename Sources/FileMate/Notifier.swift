@@ -12,7 +12,7 @@ final class Notifier {
 
     /// The notification center only exists for a real app bundle, not for a bare binary.
     private var center: UNUserNotificationCenter? {
-        Bundle.main.bundleIdentifier == nil ? nil : .current()
+        Bundle.main.bundleURL.pathExtension == "app" ? .current() : nil
     }
 
     /// macOS asks the user only once, no matter how often this is called.

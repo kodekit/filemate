@@ -38,6 +38,10 @@ import Testing
         #expect(throws: FileMateError.self) { try NamePattern("../{year}").folderNames(values("a", "pdf")) }
     }
 
+    @Test func findsDateTokens() {
+        #expect(PatternToken.hasDate(in: "a {Year}") && !PatternToken.hasDate(in: "{kind} {name} year"))
+    }
+
     @Test func splitsNames() {
         #expect(PathTools.split("a.tar.gz") == ("a", "tar.gz"))
         #expect(PathTools.split("Report v1.2 final") == ("Report v1.2 final", ""))

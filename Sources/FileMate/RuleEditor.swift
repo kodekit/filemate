@@ -166,6 +166,7 @@ private struct ConditionsTab: View {
                 .onMove { rule.conditions.move(fromOffsets: $0, toOffset: $1) }
             }
             .listStyle(.plain)
+            .textFieldStyle(.roundedBorder)
             .scrollContentBackground(.hidden)
         }
     }
@@ -263,6 +264,7 @@ private struct ActionsTab: View {
                 .onMove { rule.actions.move(fromOffsets: $0, toOffset: $1) }
             }
             .listStyle(.plain)
+            .textFieldStyle(.roundedBorder)
             .scrollContentBackground(.hidden)
         }
     }
@@ -305,13 +307,13 @@ private struct ActionRow: View {
                 }
             }
             row("Subfolder") { PatternField(text: $action.subfolder, prompt: "Optional, such as {year}/{month}") }
-            if action.subfolder.contains("{") { dateRow }
+            if PatternToken.hasDate(in: action.subfolder) { dateRow }
             if !action.subfolder.isEmpty, !action.destination.isEmpty { preview(PatternPreview.folder(for: action)) }
             row("") { Toggle("Create missing folders", isOn: $action.createsMissingFolders) }
             conflictRow
         case .rename:
             row("New name") { PatternField(text: $action.pattern, prompt: "{date} {name}") }
-            if action.pattern.contains("{") { dateRow }
+            if PatternToken.hasDate(in: action.pattern) { dateRow }
             preview(PatternPreview.fileName(for: action))
             conflictRow
         case .addTags, .removeTags:

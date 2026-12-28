@@ -79,7 +79,7 @@ final class AppModel {
         }
     }
 
-    private init(store: Store) {
+    init(store: Store) {
         self.store = store
         preferences = store.preferences
         let (stream, continuation) = AsyncStream.makeStream(of: EngineEvent.self)

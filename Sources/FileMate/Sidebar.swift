@@ -32,6 +32,7 @@ struct Sidebar: View {
             }
         }
         .listStyle(.sidebar)
+        .scrollEdgeEffectStyle(.soft, for: .top)
         .dropDestination(for: URL.self) { urls, _ in
             for url in urls { model.addFolder(url.path(percentEncoded: false)) }
         }

@@ -17,6 +17,7 @@ targets.append(
         swiftSettings: [.unsafeFlags(["-Osize"], .when(configuration: .release))]
     )
 )
+targets.append(.testTarget(name: "FileMateTests", dependencies: ["FileMate"]))
 products.append(.executable(name: "FileMate", targets: ["FileMate"]))
 #else
 targets.append(.systemLibrary(name: "CLinux", pkgConfig: "sqlite3"))

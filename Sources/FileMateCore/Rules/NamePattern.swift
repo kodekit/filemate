@@ -6,6 +6,13 @@ public enum PatternToken: String, CaseIterable, Sendable {
 
     public var placeholder: String { "{\(rawValue)}" }
 
+    public var usesDate: Bool { [.date, .year, .month, .day, .time].contains(self) }
+
+    /// Whether a pattern that may still be incomplete contains a date token.
+    public static func hasDate(in pattern: String) -> Bool {
+        allCases.contains { $0.usesDate && pattern.range(of: $0.placeholder, options: .caseInsensitive) != nil }
+    }
+
     public var title: String {
         switch self {
         case .name: "Original name"
