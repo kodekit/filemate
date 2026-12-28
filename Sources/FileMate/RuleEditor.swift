@@ -61,10 +61,12 @@ struct RuleEditor: View {
                     Label(issue.message, systemImage: issue.severity == .error ? "exclamationmark.circle" : "info.circle")
                         .foregroundStyle(issue.severity == .error ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
                         .font(.callout)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .lineLimit(3)
                 }
             }
             .padding(.bottom, 12)
+            // The list above gives way, so the messages are never cut off.
+            .layoutPriority(1)
         }
     }
 

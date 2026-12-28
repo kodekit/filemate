@@ -16,6 +16,7 @@ struct MainWindow: View {
                 .toolbar { toolbar }
         }
         .navigationTitle("")
+        .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
         // Without a window, FileMate lives in the menu bar only.
         .onDisappear { NSApp.setActivationPolicy(.accessory) }
         .alert("FileMate", isPresented: isPresent($model.message), presenting: model.message) { _ in
@@ -44,7 +45,7 @@ struct MainWindow: View {
             HStack(spacing: 0) {
                 RuleList().frame(width: 330)
                 Divider()
-                RuleEditor().frame(maxWidth: .infinity, maxHeight: .infinity)
+                RuleEditor().frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)
             }
         case .activity: ActivityView()
         case .logs: LogsView()
