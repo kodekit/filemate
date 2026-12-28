@@ -5,7 +5,7 @@ import SwiftUI
 @main
 struct FileMateApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-    @State private var model = AppModel.launch()
+    private let model = AppModel.shared
 
     var body: some Scene {
         Window("FileMate", id: MainWindow.id) {
@@ -14,23 +14,31 @@ struct FileMateApp: App {
                 .frame(minWidth: 980, minHeight: 600)
         }
         .defaultSize(width: 1160, height: 720)
-        // MenuBarLabel opens the window, so that a start at login stays in the background.
-        .defaultLaunchBehavior(.suppressed)
+        .defaultLaunchBehavior(.presented)
         .restorationBehavior(.disabled)
         .commands { AppCommands(model: model) }
 
         MenuBarExtra {
             MenuBarMenu().environment(model)
         } label: {
-            MenuBarLabel().environment(model)
+            Image(systemName: model.preferences.isPaused ? "pause.circle" : "folder.badge.gearshape")
+                .accessibilityLabel(model.preferences.isPaused ? "FileMate, paused" : "FileMate, automation on")
         }
     }
 }
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    /// Set by the menu bar item, the only view that exists for the whole life of the app.
+    /// Set by the window when it first appears, which is always at launch.
     static var openWindow: (() -> Void)?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        AppModel.shared.start()
+        if Self.wasLaunchedAtLogin {
+            // A start at login stays in the background. Closing also hides the Dock icon.
+            DispatchQueue.main.async { NSApp.windows.filter { $0.styleMask.contains(.titled) }.forEach { $0.close() } }
+        }
+    }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
@@ -40,32 +48,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// True when macOS started the app as a login item.
-    static var wasLaunchedAtLogin: Bool {
+    private static var wasLaunchedAtLogin: Bool {
         guard let event = NSAppleEventManager.shared().currentAppleEvent else { return false }
         return event.eventID == kAEOpenApplication
             && event.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
-    }
-}
-
-private struct MenuBarLabel: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.openWindow) private var openWindow
-    @State private var didStart = false
-
-    var body: some View {
-        Image(systemName: model.preferences.isPaused ? "pause.circle" : "folder.badge.gearshape")
-            .accessibilityLabel(model.preferences.isPaused ? "FileMate, paused" : "FileMate, automation on")
-            .onAppear {
-                guard !didStart else { return }
-                didStart = true
-                let isLoginItem = AppDelegate.wasLaunchedAtLogin
-                AppDelegate.openWindow = {
-                    openWindow(id: MainWindow.id)
-                    NSApp.activate()
-                }
-                model.start()
-                if !isLoginItem { AppDelegate.openWindow?() }
-            }
     }
 }
 

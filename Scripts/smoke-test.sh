@@ -28,11 +28,12 @@ launch() { # name, arguments…
 quit() { kill "$PID"; wait "$PID" 2>/dev/null || true; PID=""; }
 
 launch general -editorTab general
+screencapture -x "$SHOTS/start.png"
 echo pdf > "$DEMO/Downloads/Report.pdf"
 echo png > "$DEMO/Downloads/Photo.png"
 echo part > "$DEMO/Downloads/Movie.mp4.crdownload"
 for _ in $(seq 20); do [[ -f "$DEMO/Downloads/Images/Photo.png" ]] && break; sleep 1; done
-[[ -f "$DEMO/Downloads/Documents/Report.pdf" && -f "$DEMO/Downloads/Images/Photo.png" ]] || { echo "The files were not sorted."; find "$DEMO"; exit 1; }
+[[ -f "$DEMO/Downloads/Documents/Report.pdf" && -f "$DEMO/Downloads/Images/Photo.png" ]] || { echo "The files were not sorted."; find "$DEMO"; sqlite3 "$DEMO/Data/filemate.sqlite" "SELECT * FROM logs; SELECT status, message FROM activity; SELECT path, enabled, depth FROM folders"; exit 1; }
 [[ -f "$DEMO/Downloads/Movie.mp4.crdownload" ]] || { echo "An unfinished download was touched."; exit 1; }
 screencapture -x "$SHOTS/general.png"
 

@@ -59,9 +59,11 @@ final class AppModel {
 
     // MARK: Start
 
+    static let shared = launch()
+
     /// Opens the data in Application Support. "-DataDirectory <path>" uses another place, which
     /// helps to try things out during development without touching real rules.
-    static func launch() -> AppModel {
+    private static func launch() -> AppModel {
         let support = URL.applicationSupportDirectory.appending(path: "FileMate").path(percentEncoded: false)
         let directory = UserDefaults.standard.string(forKey: "DataDirectory") ?? support
         do {

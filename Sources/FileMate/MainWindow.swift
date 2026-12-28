@@ -4,6 +4,7 @@ import SwiftUI
 struct MainWindow: View {
     static let id = "main"
     @Environment(AppModel.self) private var model
+    @Environment(\.openWindow) private var openWindow
     @State private var showsAlerts = false
 
     var body: some View {
@@ -16,7 +17,13 @@ struct MainWindow: View {
                 .toolbar { toolbar }
         }
         .navigationTitle("")
-        .onAppear { NSApp.setActivationPolicy(.regular) }
+        .onAppear {
+            NSApp.setActivationPolicy(.regular)
+            AppDelegate.openWindow = {
+                openWindow(id: Self.id)
+                NSApp.activate()
+            }
+        }
         // Without a window, FileMate lives in the menu bar only.
         .onDisappear { NSApp.setActivationPolicy(.accessory) }
         .alert("FileMate", isPresented: isPresent($model.message), presenting: model.message) { _ in
