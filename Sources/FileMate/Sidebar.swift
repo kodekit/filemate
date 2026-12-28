@@ -33,7 +33,7 @@ struct Sidebar: View {
         }
         .listStyle(.sidebar)
         .dropDestination(for: URL.self) { urls, _ in
-            urls.reduce(false) { model.addFolder($1.path(percentEncoded: false)) || $0 }
+            for url in urls { model.addFolder(url.path(percentEncoded: false)) }
         }
         .safeAreaInset(edge: .bottom) { StatusCard() }
     }

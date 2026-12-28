@@ -82,7 +82,7 @@ final class AppModel {
         preferences = store.preferences
         let (stream, continuation) = AsyncStream.makeStream(of: EngineEvent.self)
         events = stream
-        engine = AutomationEngine(store: store, platform: MacPlatform(), watcher: FSEventsWatcher()) { continuation.yield($0) }
+        engine = AutomationEngine(store: store, platform: MacPlatform(), watcher: FSEventsWatcher(), onEvent: { continuation.yield($0) })
         selection = switch UserDefaults.standard.string(forKey: "section") {
         case "activity": .activity
         case "logs": .logs

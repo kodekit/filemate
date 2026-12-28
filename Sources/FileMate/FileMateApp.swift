@@ -27,6 +27,7 @@ struct FileMateApp: App {
     }
 }
 
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Set by the menu bar item, the only view that exists for the whole life of the app.
     static var openWindow: (() -> Void)?
