@@ -327,8 +327,8 @@ private struct ActionRow: View {
                         .foregroundStyle(action.destination.isEmpty ? .secondary : .primary)
                         .lineLimit(1).truncationMode(.middle).help(action.destination)
                     Button("Choose…") {
-                        FolderPanel.choose(prompt: "Choose", message: "Choose the destination folder.", start: action.destination) {
-                            action.destination = PathTools.canonical($0)
+                        if let path = FolderPanel.choose(prompt: "Choose", message: "Choose the destination folder.", start: action.destination) {
+                            action.destination = PathTools.canonical(path)
                         }
                     }
                 }

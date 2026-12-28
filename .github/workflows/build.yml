@@ -31,9 +31,13 @@ jobs:
       - run: sw_vers && swift --version
       - name: Build the app
         run: ARCH="$(uname -m)" Scripts/build-app.sh
-      - name: Diag
-        timeout-minutes: 8
-        run: Scripts/diag.sh
+      - name: Test
+        run: swift test
+      - name: Smoke test
+        run: Scripts/smoke-test.sh
+      - name: Acceptance test
+        if: success() || failure()
+        run: Scripts/acceptance-test.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:

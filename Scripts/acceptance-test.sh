@@ -9,6 +9,7 @@ cd "$(dirname "$0")/.."
 APP="$PWD/build/FileMate.app"
 SHOTS="$PWD/build/screenshots"
 BASE="$(mktemp -d)"; BASE="$(cd "$BASE" && pwd -P)"
+UI="$BASE/ui"
 PROBLEMS=()
 PID=""
 mkdir -p "$SHOTS"
@@ -25,14 +26,16 @@ launch() { # data directory, arguments…
 }
 quit() { kill "$PID"; while kill -0 "$PID" 2>/dev/null; do sleep 0.2; done; PID=""; }
 shot() { screencapture -x "$SHOTS/$1.png"; }
-ui() { osascript Scripts/ui.applescript "$@" >/dev/null || { problem "Could not $*"; osascript Scripts/ui.applescript text > "$SHOTS/problem-${#PROBLEMS[@]}.txt" 2>&1; }; }
-shows() { osascript Scripts/ui.applescript text > "$BASE/text.txt" && grep -qF "$1" "$BASE/text.txt"; }
+ui() { "$UI" "$@" || { problem "Could not $*"; "$UI" text > "$SHOTS/problem-${#PROBLEMS[@]}.txt" 2>&1; }; }
+shows() { "$UI" text > "$BASE/text.txt" && grep -qF "$1" "$BASE/text.txt"; }
 lacks() { shows "" && ! grep -qF "$1" "$BASE/text.txt"; }
 menu() { osascript -e "tell application \"System Events\" to tell process \"FileMate\" to click menu item \"$2\" of menu \"$1\" of menu bar 1" >/dev/null || problem "Could not choose $1 > $2"; }
 key() { osascript -e "tell application \"System Events\" to key code $1"; sleep 1; } # 36 Return, 53 Escape
 present() { [[ -e "$1" ]]; }
 absent() { [[ ! -e "$1" ]]; }
 appears() { for _ in $(seq 20); do [[ -e "$1" ]] && return 0; sleep 1; done; return 1; }
+
+swiftc -swift-version 5 Scripts/ui.swift -o "$UI" || exit 1
 
 # Part 1
 WORLD="$BASE/World"
@@ -59,14 +62,18 @@ phase undo
 # Part 2
 WATCH="$BASE/Watch"; MOVE="$BASE/Move"; DB="$BASE/Own/filemate.sqlite"
 mkdir -p "$WATCH" "$MOVE"
-launch "$BASE/Own"
-menu File "Add Folder…"; ui folder "$WATCH"
+# Hosted Macs cannot open the system's folder panel, not even in TextEdit, so FolderPanelAnswer stands in for it.
+launch "$BASE/Own" -FolderPanelAnswer "$WATCH"
+menu File "Add Folder…"; sleep 2
+expect "The folder is watched" shows "Watching 1 folder"
+quit
+launch "$BASE/Own" -FolderPanelAnswer "$MOVE"
 menu File "New Rule"; sleep 1
 ui click Conditions; sleep 1
 ui choose Extension "File type"; sleep 1
 ui choose Image Video; sleep 1; shot 1-condition
 ui click Actions; sleep 1
-ui click "Choose…"; ui folder "$MOVE"; shot 2-action
+ui click "Choose…"; sleep 1; shot 2-action
 ui click General; sleep 1
 ui click Save; sleep 1; shot 3-saved
 expect "The rule was saved, switched off" [ "$(sqlite3 "$DB" "SELECT json_extract(CAST(body AS TEXT), '\$.isEnabled') FROM rules")" = 0 ]
@@ -111,23 +118,21 @@ ACCESS="$BASE/Access"; LOCKED="$BASE/Protected"
 mkdir -p "$LOCKED/Moved" "$ACCESS"
 FILEMATE_BASE="$ACCESS" FILEMATE_ACCESS_FOLDER="$LOCKED" swift test --skip-build --filter createAccessData >/dev/null 2>&1
 chmod 000 "$LOCKED"
-launch "$ACCESS/Data"; shot access-1-blocked
+launch "$ACCESS/Data" -FolderPanelAnswer "$LOCKED"; shot access-1-blocked
 expect "The window says that access is missing" shows "macOS is blocking “Protected”"
-ui click "Allow Access…"; sleep 4; shot access-2-panel
 chmod 755 "$LOCKED"
-key 36; sleep 5; shot access-3-allowed
+ui click "Allow Access…"; sleep 4; shot access-2-allowed
 expect "The message is gone" lacks "macOS is blocking"
 echo x > "$LOCKED/clip.mp4"
 expect "The rule works after access was allowed" appears "$LOCKED/Moved/clip.mp4"
 quit
 
 mkdir -p "$BASE/Locked2"; chmod 000 "$BASE/Locked2"
-launch "$BASE/Fresh"
-menu File "Add Folder…"; ui folder "$BASE/Locked2"; sleep 2; shot access-4-new-folder
+launch "$BASE/Fresh" -FolderPanelAnswer "$BASE/Locked2"
+menu File "Add Folder…"; sleep 3; shot access-3-new-folder
 expect "Adding a folder that is blocked asks for access" shows "FileMate needs access to “Locked2”"
-ui click "Allow Access…"; sleep 4; shot access-5-panel
 chmod 755 "$BASE/Locked2"
-key 36; sleep 5; shot access-6-allowed
+ui click "Allow Access…"; sleep 4; shot access-4-allowed
 expect "The new folder is watched" shows "Watching 1 folder"
 expect "No message is left" lacks "macOS is blocking"
 quit
