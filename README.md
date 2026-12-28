@@ -13,16 +13,18 @@ Requires macOS 26 (Tahoe). Built for Intel Macs. No account, no network connecti
 - Files that arrive while FileMate is closed or paused are handled when it is back.
 
 **Conditions** (match all or any)
-- Name (including patterns such as `*.tmp`), extension, kind, size, item type, Finder tags
+- Name (including patterns such as `*.tmp`), extension, file type, size, file or folder, Finder tags
 - Date added, created or modified
 - The website a file was downloaded from
 
 **Actions** (any number, in order)
 - Move, copy, rename, add or remove Finder tags, compress to ZIP, move to Trash
-- Names and subfolders from tokens: `{name}` `{ext}` `{kind}` `{date}` `{year}` `{month}` `{day}` `{time}`, using today's date or the file's own
+- Names and subfolders from tokens: `{name}` `{ext}` `{type}` `{date}` `{year}` `{month}` `{day}` `{time}`, using today's date or the file's own
 
 **Safety**
 - Dry Run shows every match, why a file did not match, the final name and place, and conflicts. It works before a rule is saved.
+- New rules start switched off. While Dry Run or Run Now is open, automation waits for that folder, so the list stays true.
+- FileMate asks for access when macOS protects a folder, and says so when access is missing.
 - Undo for every kind of action. It refuses when files were changed since.
 - Nothing is overwritten and nothing is deleted. "Replace" puts the old file in the Trash.
 - Unfinished downloads and files that are still being written are left alone until they are complete.
@@ -41,6 +43,7 @@ Requires macOS 26 (Tahoe). Built for Intel Macs. No account, no network connecti
 Scripts/build-app.sh     # build/FileMate.app and a disk image
 swift test               # all tests
 Scripts/smoke-test.sh    # starts the built app with sample data and checks it
+Scripts/acceptance-test.sh   # every condition and action through the built app, then its windows
 ```
 
 Xcode 26 or its command line tools are enough. To add an icon, save it as `Resources/AppIcon.icns` and build again.

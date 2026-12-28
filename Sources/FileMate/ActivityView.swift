@@ -53,11 +53,11 @@ private struct ActivityRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: symbol).foregroundStyle(color).font(.title3).frame(width: 24)
+            Image(systemName: entry.symbol).foregroundStyle(entry.color).font(.title3).frame(width: 24)
                 .accessibilityLabel(entry.isUndone ? "Undone" : entry.status.rawValue)
             VStack(alignment: .leading, spacing: 2) {
                 Text(entry.fileName).fontWeight(.medium).lineLimit(1).truncationMode(.middle)
-                Text(details).font(.callout).foregroundStyle(.secondary).lineLimit(2).truncationMode(.middle)
+                Text(entry.outcomeText).font(.callout).foregroundStyle(.secondary).lineLimit(2).truncationMode(.middle)
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
@@ -71,31 +71,38 @@ private struct ActivityRow: View {
         .padding(.vertical, 5)
         .help(entry.originalPath)
     }
+}
 
-    private var details: String {
-        if entry.isUndone { return "\(entry.action.title), undone" }
-        if !entry.message.isEmpty { return "\(entry.action.title): \(entry.message)" }
-        guard let result = entry.resultPath else { return entry.action.title }
-        return switch entry.action {
-        case .move, .copy: "\(entry.action.title) to \(PathTools.abbreviated(result))"
-        case .rename, .compress: "\(entry.action.title) to \(PathTools.name(of: result))"
-        case .addTags, .removeTags: "\(entry.action.title), now \(entry.operation?.newTags?.joined(separator: ", ") ?? "none")"
-        case .trash: "Moved to Trash"
+extension ActivityEntry {
+    /// What the step did, in the past tense.
+    var outcomeText: String {
+        if isUndone { return "\(action.title), undone" }
+        if !message.isEmpty { return "\(action.title): \(message)" }
+        guard let resultPath else { return action.title }
+        switch action {
+        case .move: return "Moved to \(PathTools.abbreviated(resultPath))"
+        case .copy: return "Copied to \(PathTools.abbreviated(resultPath))"
+        case .rename: return "Renamed to \(PathTools.name(of: resultPath))"
+        case .compress: return "Compressed to \(PathTools.name(of: resultPath))"
+        case .addTags, .removeTags:
+            let tags = operation?.newTags ?? []
+            return tags.isEmpty ? "Removed all tags" : "Changed tags to \(tags.joined(separator: ", "))"
+        case .trash: return "Moved to Trash"
         }
     }
 
-    private var symbol: String {
-        if entry.isUndone { return "arrow.uturn.backward.circle" }
-        return switch entry.status {
+    var symbol: String {
+        if isUndone { return "arrow.uturn.backward.circle" }
+        return switch status {
         case .successful: "checkmark.circle.fill"
         case .skipped: "minus.circle"
         case .failed: "exclamationmark.circle.fill"
         }
     }
 
-    private var color: Color {
-        if entry.isUndone { return .secondary }
-        return switch entry.status {
+    var color: Color {
+        if isUndone { return .secondary }
+        return switch status {
         case .successful: .green
         case .skipped: .secondary
         case .failed: .red

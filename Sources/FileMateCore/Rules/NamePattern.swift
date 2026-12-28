@@ -2,7 +2,14 @@ import Foundation
 
 /// A token that can appear in a rename pattern or a subfolder pattern.
 public enum PatternToken: String, CaseIterable, Sendable {
-    case name, ext, kind, date, year, month, day, time
+    case name, ext, date, year, month, day, time
+    case kind = "type"
+
+    /// Also understands {kind}, the name this token had in version 1.0.
+    init?(word: String) {
+        let word = word.lowercased()
+        self.init(rawValue: word == "kind" ? "type" : word)
+    }
 
     public var placeholder: String { "{\(rawValue)}" }
 
@@ -17,7 +24,7 @@ public enum PatternToken: String, CaseIterable, Sendable {
         switch self {
         case .name: "Original name"
         case .ext: "Original extension"
-        case .kind: "File kind"
+        case .kind: "File type"
         case .date: "Date"
         case .year: "Year"
         case .month: "Month"
@@ -56,7 +63,7 @@ public struct NamePattern: Sendable {
                 throw FileMateError(.invalid, "The pattern has a “{” without a “}”.")
             }
             let word = String(rest[..<close])
-            guard let token = PatternToken(rawValue: word.lowercased()) else {
+            guard let token = PatternToken(word: word) else {
                 throw FileMateError(.invalid, "“{\(word)}” is not a token that FileMate knows.")
             }
             if !literal.isEmpty { pieces.append(.literal(literal)); literal = "" }

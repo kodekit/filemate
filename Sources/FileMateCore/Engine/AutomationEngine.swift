@@ -25,6 +25,8 @@ public struct RunSummary: Equatable, Sendable {
     public var skipped = 0
     public var failed = 0
     public var wasCancelled = false
+    /// Every step that changed a file, was skipped or failed.
+    public var steps: [ActivityEntry] = []
     public init() {}
 }
 
@@ -69,6 +71,7 @@ public actor AutomationEngine {
         var path: String?
         /// Copies and archives that were created on the way.
         var extras: [String] = []
+        var steps: [ActivityEntry] = []
     }
 
     private let store: Store
@@ -88,6 +91,8 @@ public actor AutomationEngine {
     private var preferences = Preferences()
     private var timer: Task<Void, Never>?
     private var isTicking = false
+    /// Folders whose automation waits while a preview is open. The keys identify the previews.
+    private var holds: [UUID: UUID] = [:]
     private var lastPrune = Date.distantPast
     private var isRunning = false
 
@@ -350,7 +355,7 @@ public actor AutomationEngine {
         if states.values.contains(where: { $0.status != .watching }) { delay = min(delay, 60) }
         if !preferences.isPaused {
             for state in states.values where state.status == .watching {
-                for rule in state.rules {
+                for rule in state.rules where !holds.values.contains(state.folder.id) {
                     if let due = dueDate(rule) { delay = min(delay, max(0.5, due.timeIntervalSince(now()))) }
                 }
             }
@@ -365,7 +370,7 @@ public actor AutomationEngine {
 
     private func processWaiting() async {
         for key in waiting.keys.sorted() {
-            guard !preferences.isPaused, var entry = waiting[key] else { continue }
+            guard !preferences.isPaused, var entry = waiting[key], !holds.values.contains(entry.folderID) else { continue }
             let path = String(key.drop { $0 != "|" }.dropFirst())
             guard let item = readable(path) else { waiting[key] = nil; continue }
             let fingerprint = item.fingerprint()
@@ -406,11 +411,11 @@ public actor AutomationEngine {
 
     private func runDueSchedules() async {
         for rule in allRules where rule.isEnabled {
-            guard let folderID = rule.folderID, let state = states[folderID], state.status == .watching,
-                  let due = dueDate(rule), due <= now() else { continue }
+            guard let folderID = rule.folderID, !holds.values.contains(folderID),
+                  let state = states[folderID], state.status == .watching, let due = dueDate(rule), due <= now() else { continue }
             attempt("Scheduling \(rule.name)") { try store.setLastRun(now(), of: rule.id) }
             for path in items(for: rule, in: state.root) {
-                guard !preferences.isPaused, states[folderID]?.rules.contains(rule) == true else { break }
+                guard !preferences.isPaused, !holds.values.contains(folderID), states[folderID]?.rules.contains(rule) == true else { break }
                 guard waiting[key(path, folderID)] == nil, let item = candidate(path, for: rule),
                       abs(now().timeIntervalSince(item.modified)) >= TimeInterval(preferences.settleSeconds),
                       !IncomingFilter.isStillArriving(item), (try? store.isHandled(item, by: rule.id)) == false,
@@ -509,6 +514,7 @@ public actor AutomationEngine {
             attempt("Recording \(item.name)") { try store.setHandled(item, by: rule.id, result: handled) }
         }
         if !entries.isEmpty { onEvent(.activity(entries)) }
+        outcome.steps = entries
         return outcome
     }
 
@@ -572,6 +578,18 @@ public actor AutomationEngine {
         reschedule()
     }
 
+    /// Keeps automatic rules away from a folder while a preview of it is open. Otherwise they could
+    /// move a file that the preview has just listed. Files that arrive meanwhile wait.
+    public func hold(_ folderID: UUID, for preview: UUID) {
+        holds[preview] = folderID
+        reschedule()
+    }
+
+    public func release(_ preview: UUID) {
+        guard holds.removeValue(forKey: preview) != nil else { return }
+        reschedule()
+    }
+
     /// Evaluates a rule without changing anything. The rule does not have to be saved.
     public func dryRun(_ rule: Rule) async throws -> DryRunReport {
         let root = try folder(for: rule)
@@ -614,7 +632,9 @@ public actor AutomationEngine {
                     waiting[key(path, id)] = nil
                     attempt("Recording \(item.name)") { try store.setKnown(snapshot(item), path: path, in: id) }
                 }
-                switch perform(rule, on: path).result {
+                let outcome = perform(rule, on: path)
+                summary.steps += outcome.steps
+                switch outcome.result {
                 case .completed: summary.completed += 1
                 case .skipped, .unchanged: summary.skipped += 1
                 case .failed: summary.failed += 1

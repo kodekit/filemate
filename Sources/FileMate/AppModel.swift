@@ -41,6 +41,8 @@ final class AppModel {
     var ruleToDelete: Rule?
     var previewRequest: PreviewRequest?
     var folderToRemove: WatchedFolder?
+    /// A folder that macOS keeps FileMate out of, waiting for the user's answer.
+    var blockedPath: String?
 
     // Activity
     var activityStatus: ActivityStatus? { didSet { loadActivity() } }
@@ -228,7 +230,7 @@ final class AppModel {
         return rules.filter { $0.folderID == id }
     }
 
-    private var savedRule: Rule? { rules.first { $0.id == draft?.id } }
+    var savedRule: Rule? { rules.first { $0.id == draft?.id } }
     var isDirty: Bool { draft != nil && draft != savedRule }
 
     var draftIssues: [RuleIssue] {
@@ -269,7 +271,8 @@ final class AppModel {
                 folder = folders.first { $0.path.hasSuffix(wanted) } ?? folder
                 draft = template.makeRule(folder: folder)
             } else {
-                draft = Rule(folderID: folder?.id, name: "New Rule", conditions: [Condition(.fileExtension, text: "")], actions: [RuleAction(.move)])
+                // Off, so that a rule can be tried with Dry Run before it touches anything.
+                draft = Rule(folderID: folder?.id, name: "New Rule", isEnabled: false, conditions: [Condition(.fileExtension, text: "")], actions: [RuleAction(.move)])
             }
             selectedRuleID = nil
         }
@@ -293,7 +296,19 @@ final class AppModel {
             applyChanges()
             select(rule)
             if rule.isEnabled { notifier.requestPermission() }
+            checkAccess(rule.actions.filter { $0.type.usesDestination }.map(\.destination))
         }
+    }
+
+    /// The switch in the editor. It takes effect at once, like the one in the list. Turning a changed
+    /// rule on also saves it, so that the version on the screen is the one that runs. A rule that was
+    /// never saved only keeps the choice for later.
+    func setDraftEnabled(_ isEnabled: Bool) {
+        guard let savedRule else { draft?.isEnabled = isEnabled; return }
+        guard isEnabled, isDirty else { return setEnabled(isEnabled, savedRule) }
+        if let problem = draftIssues.first(where: { $0.severity == .error }) { return message = problem.message }
+        draft?.isEnabled = true
+        requestSave()
     }
 
     func revert() {
@@ -311,6 +326,7 @@ final class AppModel {
             try store.save(changed)
             if draft?.id == rule.id { draft?.isEnabled = isEnabled }
             applyChanges()
+            if isEnabled { notifier.requestPermission() }
         }
     }
 
@@ -356,6 +372,13 @@ final class AppModel {
         previewRequest = PreviewRequest(rule: draft, isRun: isRun)
     }
 
+    /// The last step on each file that the rule handled in the last day, newest first.
+    func recentlyHandled(by rule: UUID) -> [ActivityEntry] {
+        var seen: Set<UUID> = []
+        let entries = (try? store.activity(status: .successful, ruleID: rule, limit: 200)) ?? []
+        return entries.filter { !$0.isUndone && $0.date > Date(timeIntervalSinceNow: -86_400) && seen.insert($0.runID).inserted }
+    }
+
     // MARK: Folders
 
     func chooseFolder() {
@@ -380,8 +403,47 @@ final class AppModel {
             try store.save(folder)
             applyChanges()
             if draft != nil, draft?.folderID == nil { draft?.folderID = folder.id }
+            checkAccess([folder.path])
         }
         return true
+    }
+
+    // MARK: Folder access
+
+    var blockedFolders: [WatchedFolder] { folders.filter { status(of: $0) == .denied } }
+
+    /// Lets macOS ask for permission now, while the user knows why, and explains what to do if it was refused.
+    private func checkAccess(_ paths: [String]) {
+        Task {
+            for path in paths where await !Self.isReadable(path) {
+                blockedPath = path
+                return
+            }
+        }
+    }
+
+    private static func isReadable(_ path: String) async -> Bool {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .userInitiated).async { continuation.resume(returning: PathTools.isReadable(path)) }
+        }
+    }
+
+    /// Asks for a folder with the system's own panel. Choosing it there gives FileMate access, even
+    /// if an earlier request was refused.
+    func requestAccess(to path: String) {
+        let name = PathTools.name(of: path)
+        guard let chosen = FolderPanel.choose(prompt: "Allow Access", message: "Select “\(name)” and click Allow Access.", start: path) else { return }
+        guard PathTools.isSameOrInside(path, PathTools.canonical(chosen)) else {
+            return message = "That is a different folder. Please select “\(name)”."
+        }
+        Task {
+            if await Self.isReadable(path) {
+                await engine.environmentChanged()
+            } else {
+                message = "macOS still blocks “\(name)”. Turn on FileMate under Files & Folders or Full Disk Access in System Settings > Privacy & Security, then open FileMate again."
+                PrivacySettings.open()
+            }
+        }
     }
 
     /// Usual folders that are not watched yet.

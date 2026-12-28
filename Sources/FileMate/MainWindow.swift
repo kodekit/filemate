@@ -13,6 +13,7 @@ struct MainWindow: View {
                 .navigationSplitViewColumnWidth(min: 210, ideal: 235, max: 300)
         } detail: {
             detail
+                .safeAreaInset(edge: .top, spacing: 0) { AccessBanner() }
                 .toolbar { toolbar }
         }
         .navigationTitle("")
@@ -36,6 +37,11 @@ struct MainWindow: View {
         .confirmationDialog("Stop watching “\(model.folderToRemove?.name ?? "")”?", isPresented: isPresent($model.folderToRemove), presenting: model.folderToRemove) { folder in
             Button("Remove Folder", role: .destructive) { model.remove(folder) }
         } message: { _ in Text("The folder and its files stay on your Mac. Its rules are switched off until you choose another folder for them.") }
+        .alert("FileMate needs access to “\(PathTools.name(of: model.blockedPath ?? ""))”", isPresented: isPresent($model.blockedPath), presenting: model.blockedPath) { path in
+            Button("Allow Access…") { model.requestAccess(to: path) }
+            Button("Open Privacy Settings") { PrivacySettings.open() }
+            Button("Not Now", role: .cancel) {}
+        } message: { _ in Text("macOS protects this folder. Rules that use it cannot work until you allow access.") }
         .sheet(item: $model.previewRequest) { PreviewSheet(request: $0) }
     }
 
@@ -86,6 +92,28 @@ struct MainWindow: View {
                 Button("Export Rules…") { model.exportRules() }.disabled(model.rules.isEmpty)
             }
             .menuIndicator(.hidden)
+        }
+    }
+}
+
+/// Shown as long as macOS blocks a watched folder.
+private struct AccessBanner: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if !model.blockedFolders.isEmpty {
+            VStack(spacing: 8) {
+                ForEach(model.blockedFolders) { folder in
+                    HStack {
+                        Label("macOS is blocking “\(folder.name)”, so its rules cannot run.", systemImage: "lock")
+                        Spacer()
+                        Button("Allow Access…") { model.requestAccess(to: folder.path) }
+                    }
+                }
+            }
+            .padding(12)
+            .background(.orange.opacity(0.15), in: .rect(cornerRadius: 8))
+            .padding([.horizontal, .top], 16)
         }
     }
 }

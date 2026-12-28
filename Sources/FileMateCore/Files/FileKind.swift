@@ -19,7 +19,7 @@ public enum FileKind: String, Codable, CaseIterable, Sendable {
         }
     }
 
-    /// The folder name that the {kind} token produces.
+    /// The folder name that the {type} token produces.
     public var folderName: String {
         switch self {
         case .image: "Images"

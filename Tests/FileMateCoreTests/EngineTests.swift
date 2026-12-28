@@ -134,7 +134,7 @@ import Testing
     @Test func ownFoldersAreNotProcessed() async throws {
         await box.engine.start()
         let rule = try await box.addRule(Rule(schedule: .quarterHour, conditions: [Condition(.name, .doesNotContain, text: "zzz")],
-                                              actions: [RuleAction(.move, destination: box.inbox, subfolder: "{kind}")]))
+                                              actions: [RuleAction(.move, destination: box.inbox, subfolder: "{type}")]))
         try box.write("Inbox/a.pdf")
         try box.write("Inbox/Project/x.txt")
         await box.settle()
@@ -258,7 +258,7 @@ import Testing
     @Test func oneFailureDoesNotStopOthers() async throws {
         await box.engine.start()
         try box.write("Out/Documents")
-        _ = try await box.addRule(Rule(conditions: [.isFile], actions: [RuleAction(.move, destination: box.path("Out"), subfolder: "{kind}")]))
+        _ = try await box.addRule(Rule(conditions: [.isFile], actions: [RuleAction(.move, destination: box.path("Out"), subfolder: "{type}")]))
         try box.write("Inbox/a.pdf")
         try box.write("Inbox/b.png")
         await box.settle()

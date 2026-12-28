@@ -35,6 +35,9 @@ jobs:
         run: swift test
       - name: Smoke test
         run: Scripts/smoke-test.sh
+      - name: Acceptance test
+        if: success() || failure()
+        run: Scripts/acceptance-test.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:

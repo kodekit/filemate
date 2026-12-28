@@ -84,7 +84,7 @@ private struct FolderRow: View {
             Button(folder.isEnabled ? "Turn Off" : "Turn On") { model.setEnabled(!folder.isEnabled, folder) }
             Button("Show in Finder") { model.reveal(folder.path) }
             Button("Change Location…") { model.relocate(folder) }
-            if status == .denied { Button("Open Privacy Settings…") { PrivacySettings.open() } }
+            if status == .denied { Button("Allow Access…") { model.requestAccess(to: folder.path) } }
             Divider()
             Button("Remove…", role: .destructive) { model.folderToRemove = folder }
         }
@@ -112,8 +112,9 @@ private struct StatusCard: View {
 }
 
 enum PrivacySettings {
-    @MainActor static func open() {
-        guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders") else { return }
+    @MainActor static func open(fullDiskAccess: Bool = false) {
+        let pane = fullDiskAccess ? "Privacy_AllFiles" : "Privacy_FilesAndFolders"
+        guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)") else { return }
         NSWorkspace.shared.open(url)
     }
 }

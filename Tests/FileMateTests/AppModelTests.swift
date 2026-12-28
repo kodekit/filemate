@@ -23,12 +23,14 @@ import Testing
         model.draft?.name = name
         model.draft?.conditions = [Condition(.fileExtension, text: "pdf")]
         model.draft?.actions = [RuleAction(.move, destination: base + "/Out"), RuleAction(.addTags, tags: [" Work ", ""])]
+        model.draft?.isEnabled = true
         model.requestSave()
     }
 
     @Test func createsAndSavesRules() {
         model.addRule()
         #expect(model.isDirty && model.rules.isEmpty)
+        #expect(model.draft?.isEnabled == false, "A new rule must not act before the user turns it on")
         model.requestSave()
         #expect(model.message != nil && model.rules.isEmpty, "An incomplete rule must not be saved")
         model.revert()
@@ -54,6 +56,15 @@ import Testing
         #expect(model.asksAboutReplacing && model.isDirty)
         model.save()
         #expect(!model.isDirty)
+    }
+
+    @Test func editorSwitchWorksAtOnce() {
+        saveRule("A")
+        model.draft?.name = "Changed"
+        model.setDraftEnabled(false)
+        #expect(model.rules[0].isEnabled == false && model.rules[0].name == "A" && model.isDirty)
+        model.setDraftEnabled(true)
+        #expect(model.rules[0].isEnabled && model.rules[0].name == "Changed" && !model.isDirty, "The rule on the screen is the one that runs")
     }
 
     @Test func managesRules() {
@@ -100,6 +111,7 @@ import Testing
         try "x".write(toFile: base + "/In/a.pdf", atomically: false, encoding: .utf8)
         for _ in 0..<40 where model.activity.count < 2 { try await Task.sleep(for: .milliseconds(500)) }
         #expect(model.activity.map(\.action) == [.addTags, .move])
+        #expect(model.recentlyHandled(by: model.rules[0].id).map(\.fileName) == ["a.pdf"])
         model.undoRun(try #require(model.activity.first))
         for _ in 0..<20 where !model.activity.allSatisfy(\.isUndone) { try await Task.sleep(for: .milliseconds(250)) }
         #expect(FileManager.default.fileExists(atPath: base + "/In/a.pdf"))

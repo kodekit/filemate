@@ -34,12 +34,12 @@ import Testing
 
     @Test func subfolders() throws {
         #expect(try NamePattern("{year}/{month}").folderNames(values("a", "pdf")) == ["2026", "03"])
-        #expect(try NamePattern("{kind}").folderNames(values("a", "pdf")) == ["Documents"])
+        #expect(try NamePattern("{type}").folderNames(values("a", "pdf")) == ["Documents"])
         #expect(throws: FileMateError.self) { try NamePattern("../{year}").folderNames(values("a", "pdf")) }
     }
 
     @Test func findsDateTokens() {
-        #expect(PatternToken.hasDate(in: "a {Year}") && !PatternToken.hasDate(in: "{kind} {name} year"))
+        #expect(PatternToken.hasDate(in: "a {Year}") && !PatternToken.hasDate(in: "{type} {name} year"))
     }
 
     @Test func splitsNames() {
@@ -181,8 +181,8 @@ import Testing
     @Test func preventsLoops() {
         let inbox = box.inbox
         #expect(errors { $0.actions = [RuleAction(.move, destination: inbox)] }.count == 1)
-        #expect(errors { $0.actions = [RuleAction(.move, destination: inbox, subfolder: "{kind}")] }.isEmpty)
-        #expect(errors { $0.includesSubfolders = true; $0.actions = [RuleAction(.copy, destination: inbox, subfolder: "{kind}")] }.count == 1)
+        #expect(errors { $0.actions = [RuleAction(.move, destination: inbox, subfolder: "{type}")] }.isEmpty)
+        #expect(errors { $0.includesSubfolders = true; $0.actions = [RuleAction(.copy, destination: inbox, subfolder: "{type}")] }.count == 1)
         #expect(errors { $0.actions = [RuleAction(.move, destination: inbox + "x")] }.isEmpty)
     }
 

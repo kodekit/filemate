@@ -28,7 +28,7 @@ public enum RuleTemplate: String, CaseIterable, Identifiable, Sendable {
         case .sortDownloads:
             rule.details = "Move files by type to folders"
             rule.conditions = [Condition(.itemType)]
-            rule.actions = [RuleAction(.move, destination: base, subfolder: "{kind}")]
+            rule.actions = [RuleAction(.move, destination: base, subfolder: "{type}")]
         case .organizeScreenshots:
             rule.details = "Move screenshots to Pictures"
             rule.matchMode = .all

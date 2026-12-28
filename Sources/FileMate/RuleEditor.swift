@@ -16,11 +16,7 @@ struct RuleEditor: View {
             let rule = Binding(get: { model.draft ?? draft }, set: { model.draft = $0 })
             VStack(alignment: .leading, spacing: 0) {
                 header(rule).padding(.bottom, 14)
-                Picker("Section", selection: $tab) {
-                    ForEach(EditorTab.allCases, id: \.self) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.segmented).labelsHidden().controlSize(.large)
-                .padding(.bottom, 14)
+                TabBar(selection: $tab).padding(.bottom, 14)
                 switch tab {
                 case .general: GeneralTab(rule: rule)
                 case .conditions: ConditionsTab(rule: rule)
@@ -44,7 +40,7 @@ struct RuleEditor: View {
                 Text(rule.wrappedValue.summary).font(.callout).foregroundStyle(.secondary).lineLimit(2)
             }
             Spacer()
-            Toggle("Enabled", isOn: rule.isEnabled).toggleStyle(.switch).labelsHidden().accessibilityLabel("Rule enabled")
+            Toggle("Enabled", isOn: Binding(get: { rule.wrappedValue.isEnabled }, set: { model.setDraftEnabled($0) })).toggleStyle(.switch).labelsHidden().accessibilityLabel("Rule enabled")
             Menu("More", systemImage: "ellipsis") {
                 Button("Dry Run…") { model.preview(isRun: false) }
                 Button("Run Now…") { model.preview(isRun: true) }
@@ -55,8 +51,13 @@ struct RuleEditor: View {
 
     @ViewBuilder private var issues: some View {
         let found = model.draftIssues
-        if !found.isEmpty {
+        let isReadyButOff = model.draft?.isEnabled == false && !found.contains { $0.severity == .error }
+        if !found.isEmpty || isReadyButOff {
             VStack(alignment: .leading, spacing: 4) {
+                if isReadyButOff {
+                    Label("This rule is off. Try it with Dry Run, then turn it on with the switch at the top.", systemImage: "power")
+                        .foregroundStyle(.secondary).font(.callout).lineLimit(3)
+                }
                 ForEach(found, id: \.self) { issue in
                     Label(issue.message, systemImage: issue.severity == .error ? "exclamationmark.circle" : "info.circle")
                         .foregroundStyle(issue.severity == .error ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
@@ -80,6 +81,30 @@ struct RuleEditor: View {
             Button("Save") { model.requestSave() }.buttonStyle(.borderedProminent).disabled(!model.isDirty)
         }
         .controlSize(.large)
+    }
+}
+
+/// Rectangular tabs that match the other controls. The system's segmented control is a capsule.
+private struct TabBar: View {
+    @Binding var selection: EditorTab
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(EditorTab.allCases, id: \.self) { tab in
+                let isSelected = tab == selection
+                Button { selection = tab } label: {
+                    Text(tab.title).fontWeight(isSelected ? .semibold : .regular)
+                        .frame(maxWidth: .infinity).padding(.vertical, 6)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(isSelected ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+                .background(isSelected ? AnyShapeStyle(.tint) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 5))
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
+        }
+        .padding(2)
+        .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 7))
     }
 }
 

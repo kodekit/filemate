@@ -7,13 +7,13 @@ public enum ConditionAttribute: String, Codable, CaseIterable, Sendable {
         switch self {
         case .name: "Name"
         case .fileExtension: "Extension"
-        case .kind: "File kind"
+        case .kind: "File type"
         case .size: "File size"
         case .dateAdded: "Date added"
         case .dateCreated: "Date created"
         case .dateModified: "Date modified"
         case .tag: "Finder tags"
-        case .itemType: "Item type"
+        case .itemType: "File or folder"
         case .source: "Downloaded from"
         }
     }

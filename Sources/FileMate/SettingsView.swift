@@ -27,13 +27,20 @@ struct SettingsView: View {
                 }
                 ForEach(model.folders) { folder in
                     LabeledContent {
+                        if model.status(of: folder) == .denied { Button("Allow Access…") { model.requestAccess(to: folder.path) } }
                         Toggle("Watch \(folder.name)", isOn: Binding(get: { folder.isEnabled }, set: { model.setEnabled($0, folder) })).labelsHidden()
                     } label: {
                         Text(PathTools.abbreviated(folder.path))
                         Text(model.status(of: folder).title)
                     }
                 }
-                LabeledContent("Folder access") { Button("Open Privacy Settings…") { PrivacySettings.open() } }
+                LabeledContent {
+                    Button("Files & Folders…") { PrivacySettings.open() }
+                    Button("Full Disk Access…") { PrivacySettings.open(fullDiskAccess: true) }
+                } label: {
+                    Text("Folder access")
+                    Text("macOS asks once for each protected folder. Full Disk Access is optional and covers all of them.")
+                }
             } header: { Text("Monitoring") } footer: {
                 Text("A folder that you turn off and on again starts fresh: files that arrived in between are left alone.")
             }

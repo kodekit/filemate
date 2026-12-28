@@ -1,4 +1,9 @@
 import Foundation
+#if canImport(Darwin)
+import Darwin
+#else
+import Glibc
+#endif
 
 /// Path helpers that work on plain strings and never touch the disk, except `canonical`.
 public enum PathTools {
@@ -23,6 +28,22 @@ public enum PathTools {
         guard let real = realpath(expanded, nil) else { return (expanded as NSString).standardizingPath }
         defer { free(real) }
         return String(cString: real)
+    }
+
+    /// Whether macOS lets FileMate read a folder. For a folder that does not exist yet, the nearest
+    /// one above it counts. macOS asks the user here if it has not done so before, and this call
+    /// waits for the answer, so never use it on the main thread.
+    public static func isReadable(_ path: String) -> Bool {
+        var current = path
+        while true {
+            if let directory = opendir(current) {
+                closedir(directory)
+                return true
+            }
+            if errno == EPERM || errno == EACCES { return false }
+            guard errno == ENOENT, current != "/" else { return true }
+            current = parent(of: current)
+        }
     }
 
     /// Splits "Report.pdf" into "Report" and "pdf", and "logs.tar.gz" into "logs" and "tar.gz".
