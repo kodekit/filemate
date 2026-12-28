@@ -20,32 +20,48 @@ fi
 
 launch() { # name, arguments…
     local name="$1"; shift
-    "$BINARY" -DataDirectory "$DEMO/Data" "$@" 2>"$SHOTS/$name.log" &
-    PID=$!
-    sleep 6
-    kill -0 "$PID" || { echo "The app quit by itself."; cat "$SHOTS/$name.log"; exit 1; }
+    open -n "$APP" --args -DataDirectory "$DEMO/Data" "$@"
+    sleep 5
+    PID="$(pgrep -nx FileMate)" || { echo "The app quit by itself during “$name”."; exit 1; }
 }
-quit() { kill "$PID"; wait "$PID" 2>/dev/null || true; PID=""; }
+quit() { kill "$PID"; while kill -0 "$PID" 2>/dev/null; do sleep 0.2; done; PID=""; }
+shot() { screencapture -x "$SHOTS/$1.png"; }
+menu() { # menu, item. Needs permission to control the Mac, which hosted runners have.
+    osascript -e "tell application \"System Events\" to tell process \"FileMate\" to click menu item \"$2\" of menu \"$1\" of menu bar 1" >/dev/null
+}
+windows() { osascript -e 'tell application "System Events" to count windows of process "FileMate"'; }
 
 launch general -editorTab general
-screencapture -x "$SHOTS/start.png"
+[[ "$(windows)" == 1 ]] || { echo "The window did not open."; shot start; exit 1; }
 echo pdf > "$DEMO/Downloads/Report.pdf"
 echo png > "$DEMO/Downloads/Photo.png"
 echo part > "$DEMO/Downloads/Movie.mp4.crdownload"
 for _ in $(seq 20); do [[ -f "$DEMO/Downloads/Images/Photo.png" ]] && break; sleep 1; done
 [[ -f "$DEMO/Downloads/Documents/Report.pdf" && -f "$DEMO/Downloads/Images/Photo.png" ]] || { echo "The files were not sorted."; find "$DEMO"; sqlite3 "$DEMO/Data/filemate.sqlite" "SELECT * FROM logs; SELECT status, message FROM activity; SELECT path, enabled, depth FROM folders"; exit 1; }
 [[ -f "$DEMO/Downloads/Movie.mp4.crdownload" ]] || { echo "An unfinished download was touched."; exit 1; }
-screencapture -x "$SHOTS/general.png"
+shot general
 
-sleep 5
-BEFORE="$(ps -o time= -p "$PID")"; sleep 20; AFTER="$(ps -o time= -p "$PID")"
+sample "$PID" 20 -file "$SHOTS/idle-sample.txt" >/dev/null &
+BEFORE="$(ps -o time= -p "$PID")"; wait $!; AFTER="$(ps -o time= -p "$PID")"
 echo "CPU time before and after 20 idle seconds: $BEFORE $AFTER"
 echo "Memory: $(footprint "$PID" 2>/dev/null | grep -m1 -i footprint || ps -o rss= -p "$PID")"
+
+menu Rule "Pause Automation"; echo txt > "$DEMO/Downloads/Notes.txt"; sleep 6
+[[ -f "$DEMO/Downloads/Notes.txt" ]] || { echo "A paused rule ran."; exit 1; }
+menu Rule "Run Now…"; sleep 2; shot run-now
+osascript -e 'tell application "System Events" to key code 36'; sleep 3; shot finished
+[[ -f "$DEMO/Downloads/Documents/Notes.txt" ]] || { echo "Run Now did not work."; exit 1; }
+osascript -e 'tell application "System Events" to key code 53'; sleep 1
+osascript -e 'tell application "System Events" to keystroke "w" using command down'; sleep 1
+[[ "$(windows)" == 0 ]] || { echo "The window did not close."; exit 1; }
+kill -0 "$PID" || { echo "Closing the window quit the app."; exit 1; }
+open "$APP"; sleep 2; menu Rule "Resume Automation"
+[[ "$(windows)" == 1 ]] || { echo "The window did not come back."; exit 1; }
 quit
 
-launch conditions -editorTab conditions; screencapture -x "$SHOTS/conditions.png"; quit
-launch actions -editorTab actions; screencapture -x "$SHOTS/actions.png"; quit
-launch activity -section activity; screencapture -x "$SHOTS/activity.png"; quit
-launch settings -section settings; screencapture -x "$SHOTS/settings.png"; quit
-launch dark -editorTab actions -AppleInterfaceStyle Dark; screencapture -x "$SHOTS/dark.png"; quit
+launch conditions -editorTab conditions; shot conditions; quit
+launch actions -editorTab actions; shot actions; quit
+launch activity -section activity; shot activity; quit
+launch settings -section settings; shot settings; quit
+launch dark -editorTab actions -AppleInterfaceStyle Dark; shot dark; quit
 echo "Smoke test passed."

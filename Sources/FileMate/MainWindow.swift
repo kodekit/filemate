@@ -4,7 +4,6 @@ import SwiftUI
 struct MainWindow: View {
     static let id = "main"
     @Environment(AppModel.self) private var model
-    @Environment(\.openWindow) private var openWindow
     @State private var showsAlerts = false
 
     var body: some View {
@@ -17,13 +16,6 @@ struct MainWindow: View {
                 .toolbar { toolbar }
         }
         .navigationTitle("")
-        .onAppear {
-            NSApp.setActivationPolicy(.regular)
-            AppDelegate.openWindow = {
-                openWindow(id: Self.id)
-                NSApp.activate()
-            }
-        }
         // Without a window, FileMate lives in the menu bar only.
         .onDisappear { NSApp.setActivationPolicy(.accessory) }
         .alert("FileMate", isPresented: isPresent($model.message), presenting: model.message) { _ in
@@ -49,9 +41,10 @@ struct MainWindow: View {
     @ViewBuilder private var detail: some View {
         switch model.selection {
         case .rules, .folder:
-            HSplitView {
-                RuleList().frame(minWidth: 280, idealWidth: 340, maxWidth: 440)
-                RuleEditor().frame(minWidth: 440, maxWidth: .infinity, maxHeight: .infinity)
+            HStack(spacing: 0) {
+                RuleList().frame(width: 330)
+                Divider()
+                RuleEditor().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         case .activity: ActivityView()
         case .logs: LogsView()
