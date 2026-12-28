@@ -9,7 +9,7 @@ struct SettingsView: View {
     var body: some View {
         Form {
             Section("General") {
-                Toggle("Launch at login", isOn: Binding(get: { startsAtLogin }, set: setLogin))
+                Toggle("Launch at login", isOn: Binding(get: { startsAtLogin }, set: { setLogin($0) }))
                 if needsApproval {
                     LabeledContent("macOS needs your approval for this") {
                         Button("Open Login Items…") { LoginItem.openSettings() }
