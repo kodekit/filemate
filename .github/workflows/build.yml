@@ -1,0 +1,40 @@
+# Builds and tests on an Intel Mac. Mac minutes are expensive, so this runs only when
+# something that affects the app is pushed to a version branch, or when started by hand.
+name: Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["v*"]
+    paths: ["Sources/**", "Tests/**", "Resources/**", "Scripts/**", "Package.swift", "VERSION", ".github/workflows/build.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mac:
+    runs-on: macos-26-intel
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sw_vers && swift --version
+      - name: Build the app
+        run: Scripts/build-app.sh
+      - name: Test
+        run: swift test
+      - name: Smoke test
+        run: Scripts/smoke-test.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: FileMate
+          path: |
+            build/*.dmg
+            build/screenshots
+          retention-days: 7
