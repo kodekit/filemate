@@ -29,6 +29,7 @@ shot() { screencapture -x "$SHOTS/$1.png"; }
 ui() { "$UI" "$@" || { problem "Could not $*"; "$UI" text > "$SHOTS/problem-${#PROBLEMS[@]}.txt" 2>&1; }; }
 shows() { "$UI" text > "$BASE/text.txt" && grep -qF "$1" "$BASE/text.txt"; }
 lacks() { shows "" && ! grep -qF "$1" "$BASE/text.txt"; }
+showsLater() { for _ in $(seq 60); do shows "$1" && return 0; sleep 4; done; return 1; }
 menu() { osascript -e "tell application \"System Events\" to tell process \"FileMate\" to click menu item \"$2\" of menu \"$1\" of menu bar 1" >/dev/null || problem "Could not choose $1 > $2"; }
 key() { osascript -e "tell application \"System Events\" to key code $1"; sleep 1; } # 36 Return, 53 Escape
 present() { [[ -e "$1" ]]; }
@@ -129,8 +130,10 @@ quit
 
 mkdir -p "$BASE/Locked2"; chmod 000 "$BASE/Locked2"
 launch "$BASE/Fresh" -FolderPanelAnswer "$BASE/Locked2"
-menu File "Add Folder…"; sleep 3; shot access-3-new-folder
-expect "Adding a folder that is blocked asks for access" shows "FileMate needs access to “Locked2”"
+menu File "Add Folder…"
+# The icon service of hosted Macs does not answer, which holds up the first alert of every app for three minutes.
+expect "Adding a folder that is blocked asks for access" showsLater "FileMate needs access to “Locked2”"
+shot access-3-new-folder
 chmod 755 "$BASE/Locked2"
 ui click "Allow Access…"; sleep 4; shot access-4-allowed
 expect "The new folder is watched" shows "Watching 1 folder"
