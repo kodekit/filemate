@@ -100,12 +100,14 @@ private struct FolderRow: View {
 private struct StatusCard: View {
     @Environment(AppModel.self) private var model
 
+    private var activeRules: Int { model.rules.count { $0.isEnabled } }
+
     var body: some View {
         HStack(spacing: 10) {
             StatusDot(color: model.preferences.isPaused || model.hasFolderProblem ? .orange : .green)
             VStack(alignment: .leading, spacing: 1) {
                 Text(model.watchedCount == 1 ? "Watching 1 folder" : "Watching \(model.watchedCount) folders").fontWeight(.medium)
-                Text("\(model.rules.count { $0.isEnabled }) active rules, \(model.preferences.isPaused ? "paused" : model.waitingCount > 0 ? "\(model.waitingCount) waiting" : "ready")")
+                Text("\(activeRules == 1 ? "1 active rule" : "\(activeRules) active rules"), \(model.preferences.isPaused ? "paused" : model.waitingCount > 0 ? "\(model.waitingCount) waiting" : "ready")")
                     .font(.callout).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
