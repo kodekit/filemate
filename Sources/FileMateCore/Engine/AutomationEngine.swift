@@ -414,16 +414,23 @@ public actor AutomationEngine {
             guard let folderID = rule.folderID, !holds.values.contains(folderID),
                   let state = states[folderID], state.status == .watching, let due = dueDate(rule), due <= now() else { continue }
             attempt("Scheduling \(rule.name)") { try store.setLastRun(now(), of: rule.id) }
+            var isIncomplete = false
             for path in items(for: rule, in: state.root) {
-                guard !preferences.isPaused, !holds.values.contains(folderID), states[folderID]?.rules.contains(rule) == true else { break }
+                guard states[folderID]?.rules.contains(rule) == true else { break }
+                guard !preferences.isPaused, !holds.values.contains(folderID) else { isIncomplete = true; break }
                 guard waiting[key(path, folderID)] == nil, let item = candidate(path, for: rule),
-                      abs(now().timeIntervalSince(item.modified)) >= TimeInterval(preferences.settleSeconds),
                       !IncomingFilter.isStillArriving(item), (try? store.isHandled(item, by: rule.id)) == false,
                       evaluator.matches(rule, item, now: now()) else { continue }
+                guard abs(now().timeIntervalSince(item.modified)) >= TimeInterval(preferences.settleSeconds) else { isIncomplete = true; continue }
                 var visited: Set<UUID> = [rule.id]
                 let outcome = perform(rule, on: path)
                 follow(outcome, &visited)
                 await Task.yield()
+            }
+            if isIncomplete, let schedule = rule.schedule {
+                // Files that changed a moment ago, or that a pause left over, should not wait for a whole interval.
+                let retry = now().addingTimeInterval(TimeInterval(max(10, preferences.settleSeconds)))
+                attempt("Scheduling \(rule.name)") { try store.setLastRun(retry.addingTimeInterval(-schedule.seconds), of: rule.id) }
             }
         }
     }

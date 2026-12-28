@@ -382,8 +382,7 @@ final class AppModel {
     // MARK: Folders
 
     func chooseFolder() {
-        guard let path = FolderPanel.choose(prompt: "Watch", message: "Choose a folder for FileMate to watch.") else { return }
-        addFolder(path)
+        FolderPanel.choose(prompt: "Watch", message: "Choose a folder for FileMate to watch.") { [self] in addFolder($0) }
     }
 
     @discardableResult
@@ -432,16 +431,17 @@ final class AppModel {
     /// if an earlier request was refused.
     func requestAccess(to path: String) {
         let name = PathTools.name(of: path)
-        guard let chosen = FolderPanel.choose(prompt: "Allow Access", message: "Select “\(name)” and click Allow Access.", start: path) else { return }
-        guard PathTools.isSameOrInside(path, PathTools.canonical(chosen)) else {
-            return message = "That is a different folder. Please select “\(name)”."
-        }
-        Task {
-            if await Self.isReadable(path) {
-                await engine.environmentChanged()
-            } else {
-                message = "macOS still blocks “\(name)”. Turn on FileMate under Files & Folders or Full Disk Access in System Settings > Privacy & Security, then open FileMate again."
-                PrivacySettings.open()
+        FolderPanel.choose(prompt: "Allow Access", message: "Select “\(name)” and click Allow Access.", start: path) { [self] chosen in
+            guard PathTools.isSameOrInside(path, PathTools.canonical(chosen)) else {
+                return message = "That is a different folder. Please select “\(name)”."
+            }
+            Task {
+                if await Self.isReadable(path) {
+                    await engine.environmentChanged()
+                } else {
+                    message = "macOS still blocks “\(name)”. Turn on FileMate under Files & Folders or Full Disk Access in System Settings > Privacy & Security, then open FileMate again."
+                    PrivacySettings.open()
+                }
             }
         }
     }
@@ -462,14 +462,15 @@ final class AppModel {
     }
 
     func relocate(_ folder: WatchedFolder) {
-        guard let path = FolderPanel.choose(prompt: "Use This Folder", message: "Choose the new place of “\(folder.name)”.") else { return }
-        let real = PathTools.canonical(path)
-        if let problem = RuleValidator.folderProblem(real, existing: folders) { return message = problem }
-        var changed = folder
-        changed.path = real
-        attempt {
-            try store.save(changed)
-            applyChanges()
+        FolderPanel.choose(prompt: "Use This Folder", message: "Choose the new place of “\(folder.name)”.") { [self] path in
+            let real = PathTools.canonical(path)
+            if let problem = RuleValidator.folderProblem(real, existing: folders) { return message = problem }
+            var changed = folder
+            changed.path = real
+            attempt {
+                try store.save(changed)
+                applyChanges()
+            }
         }
     }
 
@@ -550,8 +551,9 @@ final class AppModel {
 }
 
 enum FolderPanel {
+    /// Shows the panel on the window without blocking the app, and calls `use` with the chosen folder.
     @MainActor
-    static func choose(prompt: String, message: String, start: String? = nil) -> String? {
+    static func choose(prompt: String, message: String, start: String? = nil, use: @escaping @MainActor (String) -> Void) {
         let panel = NSOpenPanel()
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
@@ -559,6 +561,10 @@ enum FolderPanel {
         panel.prompt = prompt
         panel.message = message
         if let start, !start.isEmpty { panel.directoryURL = URL(filePath: start) }
-        return panel.runModal() == .OK ? panel.url?.path(percentEncoded: false) : nil
+        Task {
+            let window = NSApp.windows.first { $0.isVisible && $0.canBecomeMain }
+            let response = if let window { await panel.beginSheetModal(for: window) } else { await panel.begin() }
+            if response == .OK, let path = panel.url?.path(percentEncoded: false) { use(path) }
+        }
     }
 }

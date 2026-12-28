@@ -46,6 +46,18 @@ import Testing
         #expect(!box.exists("Inbox/a.txt"))
     }
 
+    @Test func scheduleComesBackForFilesThatJustChanged() async throws {
+        await box.engine.start()
+        _ = try await box.addRule(Rule(runsOnAdded: false, schedule: .hour, conditions: [.isFile], actions: [RuleAction(.trash)]))
+        box.clock.advance(3700)
+        try box.write("Inbox/fresh.txt", modified: box.clock.date)
+        await box.engine.tick()
+        #expect(box.exists("Inbox/fresh.txt"), "It may still be written")
+        box.clock.advance(11)
+        await box.engine.tick()
+        #expect(!box.exists("Inbox/fresh.txt"), "It must not wait for another hour")
+    }
+
     @Test func understandsTheOldTypeToken() throws {
         #expect(try NamePattern("{kind}").folderNames(.sample) == ["Documents"])
         #expect(try NamePattern("{type}").folderNames(.sample) == ["Documents"])

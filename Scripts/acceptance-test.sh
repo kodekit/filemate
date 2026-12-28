@@ -1,8 +1,8 @@
 #!/bin/bash
 # Tests the built app itself. Part 1 gives it one rule for each condition and action, drops files of
 # many types, and compares the disk with what the app reports. Part 2 creates a rule by clicking and
-# checks Dry Run and Run Now. Part 3 checks what happens when macOS refuses access to a folder.
-# Reports all problems at the end. Part 3 resets FileMate's access to the Documents folder.
+# checks Dry Run and Run Now. Part 3 checks what happens with a folder that FileMate may not read.
+# Reports all problems at the end.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
@@ -26,7 +26,8 @@ launch() { # data directory, arguments…
 quit() { kill "$PID"; while kill -0 "$PID" 2>/dev/null; do sleep 0.2; done; PID=""; }
 shot() { screencapture -x "$SHOTS/$1.png"; }
 ui() { osascript Scripts/ui.applescript "$@" >/dev/null || { problem "Could not $*"; osascript Scripts/ui.applescript text > "$SHOTS/problem-${#PROBLEMS[@]}.txt" 2>&1; }; }
-shows() { osascript Scripts/ui.applescript text | grep -qF "$1"; }
+shows() { osascript Scripts/ui.applescript text > "$BASE/text.txt" && grep -qF "$1" "$BASE/text.txt"; }
+lacks() { shows "" && ! grep -qF "$1" "$BASE/text.txt"; }
 menu() { osascript -e "tell application \"System Events\" to tell process \"FileMate\" to click menu item \"$2\" of menu \"$1\" of menu bar 1" >/dev/null || problem "Could not choose $1 > $2"; }
 key() { osascript -e "tell application \"System Events\" to key code $1"; sleep 1; } # 36 Return, 53 Escape
 present() { [[ -e "$1" ]]; }
@@ -85,7 +86,7 @@ expect "Run Now moved the first video" present "$MOVE/clip.mp4"
 expect "Run Now moved the second video" present "$MOVE/movie.mov"
 expect "Run Now left the photo" present "$WATCH/photo.jpg"
 key 53
-ui click "Rule enabled"; sleep 2
+ui click "Rule enabled"; sleep 2; shot 6b-switched-on
 expect "The switch works at once" [ "$(sqlite3 "$DB" "SELECT json_extract(CAST(body AS TEXT), '\$.isEnabled') FROM rules")" = 1 ]
 # What went wrong in 1.0.0: the rule is on, and Dry Run opens right after a file arrived.
 echo new > "$WATCH/new.mp4"; sleep 1
@@ -103,35 +104,33 @@ key 53
 quit
 
 # Part 3
-DOCS="$HOME/Documents"; ACCESS="$BASE/Access"
-mkdir -p "$DOCS/Moved" "$ACCESS"
-answer() { # button of the system's question
-    for process in UserNotificationCenter universalAccessAuthWarn; do
-        osascript -e "tell application \"System Events\" to tell process \"$process\" to click (first button of window 1 whose name is \"$1\")" >/dev/null 2>&1 && return 0
-    done
-    return 1
-}
-start_access() { tccutil reset All com.kodekit.FileMate >/dev/null; launch "$1/Data"; }
-FILEMATE_BASE="$ACCESS" FILEMATE_ACCESS_FOLDER="$DOCS" swift test --skip-build --filter createAccessData >/dev/null 2>&1
-cp -R "$ACCESS" "$BASE/Access2"
-start_access "$ACCESS"; shot access-1-question
-if answer "Don’t Allow" || answer "Don't Allow"; then
-    sleep 3; shot access-2-banner
-    expect "The window says that access is missing" shows "macOS is blocking “Documents”"
-    ui click "Allow Access…"; sleep 2; shot access-3-panel
-    key 36; sleep 4; shot access-4-allowed
-    echo x > "$DOCS/after-denied.mp4"
-    expect "The rule works after access was allowed in the panel" appears "$DOCS/Moved/after-denied.mp4"
-    quit
-    start_access "$BASE/Access2"
-    expect "macOS asks again" answer "Allow"
-    sleep 3; echo x > "$DOCS/after-allowed.mp4"
-    expect "The rule works after access was allowed" appears "$DOCS/Moved/after-allowed.mp4"
-    quit
-else
-    echo "NOT TESTED: macOS did not ask for access on this Mac."
-    osascript -e 'tell application "System Events" to get name of every process whose background only is false'
-fi
+# macOS asks about Documents and similar folders only while System Integrity Protection is on, which
+# hosted Macs do not have. A folder without read permission takes the same path through the app.
+csrutil status
+ACCESS="$BASE/Access"; LOCKED="$BASE/Protected"
+mkdir -p "$LOCKED/Moved" "$ACCESS"
+FILEMATE_BASE="$ACCESS" FILEMATE_ACCESS_FOLDER="$LOCKED" swift test --skip-build --filter createAccessData >/dev/null 2>&1
+chmod 000 "$LOCKED"
+launch "$ACCESS/Data"; shot access-1-blocked
+expect "The window says that access is missing" shows "macOS is blocking “Protected”"
+ui click "Allow Access…"; sleep 4; shot access-2-panel
+chmod 755 "$LOCKED"
+key 36; sleep 5; shot access-3-allowed
+expect "The message is gone" lacks "macOS is blocking"
+echo x > "$LOCKED/clip.mp4"
+expect "The rule works after access was allowed" appears "$LOCKED/Moved/clip.mp4"
+quit
+
+mkdir -p "$BASE/Locked2"; chmod 000 "$BASE/Locked2"
+launch "$BASE/Fresh"
+menu File "Add Folder…"; ui folder "$BASE/Locked2"; sleep 2; shot access-4-new-folder
+expect "Adding a folder that is blocked asks for access" shows "FileMate needs access to “Locked2”"
+ui click "Allow Access…"; sleep 4; shot access-5-panel
+chmod 755 "$BASE/Locked2"
+key 36; sleep 5; shot access-6-allowed
+expect "The new folder is watched" shows "Watching 1 folder"
+expect "No message is left" lacks "macOS is blocking"
+quit
 
 echo
 if [[ ${#PROBLEMS[@]} == 0 ]]; then echo "Acceptance test passed."; else printf 'Failed: %s\n' "${PROBLEMS[@]}"; exit 1; fi

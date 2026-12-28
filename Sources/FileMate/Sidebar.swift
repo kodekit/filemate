@@ -5,6 +5,16 @@ struct Sidebar: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
+        VStack(spacing: 0) {
+            list
+            StatusCard()
+        }
+        .dropDestination(for: URL.self) { urls, _ in
+            for url in urls { model.addFolder(url.path(percentEncoded: false)) }
+        }
+    }
+
+    private var list: some View {
         List(selection: Binding(get: { model.selection }, set: { if let item = $0 { model.go(to: item) } })) {
             Section {
                 Label("Rules", systemImage: "square.3.layers.3d").badge(model.rules.count).tag(SidebarItem.rules)
@@ -33,10 +43,6 @@ struct Sidebar: View {
         }
         .listStyle(.sidebar)
         .scrollEdgeEffectStyle(.soft, for: .top)
-        .dropDestination(for: URL.self) { urls, _ in
-            for url in urls { model.addFolder(url.path(percentEncoded: false)) }
-        }
-        .safeAreaInset(edge: .bottom) { StatusCard() }
     }
 }
 
