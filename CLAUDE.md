@@ -4,7 +4,8 @@ Native Swift app that sorts files by rules, for macOS 26 (Tahoe) on Intel. Hazel
 
 ## Status (29 December 2026)
 
-- Current version: 1.1.0, on branch `v1.1.0`. 1.0.0 is on `v1.0.0`, which is still the repository's default branch, so check out the newest `v*` branch first.
+- Current version: 1.1.0. This branch, `handover`, holds its full code with the latest version of this file. Start new work from here, on a new `v<version>` branch.
+- `v1.1.0` has the same code. `v1.0.0` has the old 1.0.0 without this file, and GitHub still opens it by default, so check the branch after cloning.
 - 1.1.0 answers the owner's feedback on 1.0.0. **The owner has not yet confirmed it on their own Mac.** All automated tests passed on a hosted Intel Mac with macOS 26.7.3.
 - Never tested on a real Mac: the system's folder panel and permission question in 1.1.0 (Add Folder, Allow Access), launch at login, notifications, dragging folders in, unplugging a disk. Start there.
 - The app is not notarized, so the first start needs System Settings > Privacy & Security > Open Anyway. Each build is signed locally, so macOS may ask for folder access again after an update.
